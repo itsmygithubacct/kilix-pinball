@@ -1,8 +1,14 @@
 #ifndef PB_GPU_H
 #define PB_GPU_H
+
 #include <stdbool.h>
-typedef struct pb_launch pb_launch;
-bool pb_gpu_available(void);
-/* Returns 2 when the native backend is unavailable (caller falls back). */
-int pb_gpu_run(const pb_launch *launch);
+
+struct pb_session;
+
+/* Whether this build has the native Wayland/EGL/GLES window. */
+bool pb_gpu_built(void);
+/* Runs the session in a GPU window. Returns 2 when no window can be opened
+ * (no Wayland session, no EGL); the caller then falls back to the terminal. */
+int pb_gpu_run(struct pb_session *session);
+
 #endif

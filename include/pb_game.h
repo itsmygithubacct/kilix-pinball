@@ -240,6 +240,17 @@ const pb_message *pb_game_message(const pb_game *game);
 const char *pb_mission_name(unsigned mission);
 const char *pb_mission_goal_text(const pb_game *game, char *buffer, unsigned size);
 uint64_t pb_game_hash(const pb_game *game);
+
+/* Jumps straight into a state, for render-test scenes and rule tests. */
+typedef enum pb_debug {
+    PB_DEBUG_LIGHT_LOCK = 0,
+    PB_DEBUG_MULTIBALL,
+    PB_DEBUG_MISSION,      /* arg: mission index */
+    PB_DEBUG_WIZARD,
+    PB_DEBUG_TILT,
+    PB_DEBUG_LIGHT_MISSION_ALL_BUT_ONE
+} pb_debug;
+void pb_game_debug(pb_game *game, pb_debug what, unsigned arg);
 const pb_player *pb_game_player(const pb_game *game);
 unsigned pb_game_ball_save_seconds(const pb_game *game);
 

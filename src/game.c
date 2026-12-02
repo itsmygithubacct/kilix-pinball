@@ -1447,3 +1447,39 @@ uint64_t pb_game_hash(const pb_game *g)
     h ^= (uint64_t)g->rng * 2654435761u;
     return h;
 }
+
+void pb_game_debug(pb_game *g, pb_debug what, unsigned arg)
+{
+    pb_player *p = player(g);
+    unsigned i;
+    if (g->phase != PB_PHASE_PLAY) return;
+    switch (what) {
+    case PB_DEBUG_LIGHT_LOCK:
+        p->lock_lit = true;
+        set_drops(g, false);
+        break;
+    case PB_DEBUG_MULTIBALL:
+        start_multiball(g);
+        queue_serves(g, 2);
+        break;
+    case PB_DEBUG_MISSION:
+        p->mission_select = arg % PB_MISSION_COUNT;
+        start_mission(g);
+        break;
+    case PB_DEBUG_WIZARD:
+        for (i = 0; i < PB_MISSION_COUNT; ++i) p->missions.done[i] = 1;
+        p->missions.completed_count = PB_MISSION_COUNT;
+        start_wizard(g);
+        break;
+    case PB_DEBUG_TILT:
+        g->tilt_warnings = 2;
+        g->tilt_meter = 2.9;
+        break;
+    case PB_DEBUG_LIGHT_MISSION_ALL_BUT_ONE:
+        for (i = 0; i + 1u < PB_MISSION_COUNT; ++i) p->missions.done[i] = 1;
+        p->missions.completed_count = PB_MISSION_COUNT - 1u;
+        p->mission_select = PB_MISSION_COUNT - 1u;
+        p->mission_lit = true;
+        break;
+    }
+}
