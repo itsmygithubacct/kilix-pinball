@@ -3,6 +3,9 @@
 
 #include "kilix_game_runtime.h"
 
+#include <stdio.h>
+#include <unistd.h>
+
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,6 +16,7 @@ typedef struct term_state {
     uint8_t *rgba;
     size_t rgba_size;
     double clock;
+    bool started;
 } term_state;
 
 static bool term_start(kilix_game_host *host, void *user)
@@ -20,6 +24,7 @@ static bool term_start(kilix_game_host *host, void *user)
     term_state *t = user;
     kittyts_session *ts = kilix_game_host_terminal(host);
     pb_input_router_init(&t->router, !kittyts_has_release_events(ts));
+    t->started = true;
     return pb_session_resize(t->session, kittyts_width(ts), kittyts_height(ts));
 }
 
@@ -90,6 +95,13 @@ int pb_terminal_run(pb_session *session)
     kilix_game_host host;
     kilix_game_host_options options;
     kilix_game_host_callbacks callbacks = {term_start, term_event, term_step, term_render, term_stop};
+    int rc;
+    if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) {
+        fputs("kilix-pinball: needs an interactive terminal with Kitty graphics (kitty, Ghostty, WezTerm,\n"
+              "Konsole), or a Wayland session for the GPU window. Try --render-test for a screenshot.\n",
+              stderr);
+        return 1;
+    }
     memset(&state, 0, sizeof(state));
     state.session = session;
     kilix_game_host_options_init(&options);
@@ -102,5 +114,9 @@ int pb_terminal_run(pb_session *session)
     options.terminal.mouse_tracking = KITTYIN_MOUSE_TRACKING_BUTTON;
     options.terminal.pixel_mouse = true;
     options.terminal.focus_events = true;
-    return kilix_game_host_run(&host, &options, &callbacks, &state);
+    rc = kilix_game_host_run(&host, &options, &callbacks, &state);
+    if (rc != 0 && !state.started)
+        fputs("kilix-pinball: this terminal did not accept Kitty graphics and keyboard modes.\n"
+              "Use a Kitty-graphics terminal, or --renderer=gl in a Wayland session.\n", stderr);
+    return rc;
 }
