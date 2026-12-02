@@ -54,8 +54,10 @@ glowing machines.
 
 ## Build and run
 
+Play in [Kilix](https://github.com/itsmygithubacct/kilix) or another terminal with Kitty graphics support.
+
 ```sh
-git clone --recursive <repository-url> kilix-pinball
+git clone --recursive https://github.com/itsmygithubacct/kilix-pinball.git
 cd kilix-pinball
 make
 ./bin/kilix-pinball
