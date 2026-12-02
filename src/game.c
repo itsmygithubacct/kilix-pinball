@@ -956,8 +956,8 @@ static void handle_input(pb_game *g, const pb_input *in)
             cue(g, PB_CUE_FLIPPER, 0.9, side ? 330.0 : 150.0);
             /* Lane change while the ball is in play. */
             if (!shooter || g->ball_launched) {
-                uint8_t l = p->lanes;
-                p->lanes = side ? (uint8_t)(((l << 1) | (l >> 2)) & 7u) : (uint8_t)(((l >> 1) | (l << 2)) & 7u);
+                unsigned l = p->lanes;
+                p->lanes = (uint8_t)((side ? ((l << 1) | (l >> 2)) : ((l >> 1) | (l << 2))) & 7u);
             }
             /* In the shooter lane before launch: right flipper picks the mission. */
             if (shooter && !g->ball_launched && side == 1 && p->mission_lit && g->mission < 0) {

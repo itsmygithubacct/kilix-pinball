@@ -5,6 +5,7 @@
 #include "test_util.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 kilix_taper2d pb_flipper_shape(const pb_flipper *f);
@@ -82,14 +83,25 @@ static unsigned check_tick(const kilix_vec2 *before, double tolerance, double *w
                 cross = chord_crosses_arc(before[i], b->p, &c->arc);
             }
             if (pen && depth > *worst) *worst = depth;
-            if ((pen && depth > tolerance) || cross) ++bad;
+            if ((pen && depth > tolerance) || cross) {
+                ++bad;
+                if (getenv("PB_TEST_DEBUG"))
+                    printf("    collider %u kind %u shape %u: ball %u (%.2f,%.2f)->(%.2f,%.2f) v(%.0f,%.0f) depth %.2f cross %d\n",
+                           k, c->kind, c->shape, i, before[i].x, before[i].y, b->p.x, b->p.y, b->v.x, b->v.y,
+                           pen ? depth : 0.0, cross);
+            }
         }
         if (b->layer & PB_LAYER_FIELD) {
             for (k = 0; k < PB_FLIPPER_COUNT; ++k) {
                 kilix_taper2d t = pb_flipper_shape(&world.flippers[k]);
                 double d = kilix_taper_distance(b->p, &t, NULL) - PB_BALL_R;
                 if (-d > *worst) *worst = -d;
-                if (d < -tolerance * 2.0) ++bad;
+                if (d < -tolerance * 2.0) {
+                    ++bad;
+                    if (getenv("PB_TEST_DEBUG"))
+                        printf("    flipper %u: ball (%.2f,%.2f) v(%.0f,%.0f) inside by %.2f\n", k, b->p.x, b->p.y,
+                               b->v.x, b->v.y, -d);
+                }
             }
         }
         if (b->p.x < -5.0 || b->p.x > PB_TABLE_W + 5.0 || b->p.y < -5.0) ++bad;
@@ -101,7 +113,8 @@ static void test_no_tunneling_at_max_speed(void)
 {
     unsigned shots, bad = 0, ticks = 0;
     double worst = 0.0;
-    for (shots = 0; shots < 400u; ++shots) {
+    unsigned count = getenv("PB_TUNNEL_SHOTS") ? (unsigned)atoi(getenv("PB_TUNNEL_SHOTS")) : 400u;
+    for (shots = 0; shots < count; ++shots) {
         int idx;
         unsigned t;
         kilix_vec2 p, v;
@@ -111,7 +124,8 @@ static void test_no_tunneling_at_max_speed(void)
         do {
             unsigned k;
             bool clear = true;
-            p = kilix_v2(70.0 + rnd() * 340.0, 120.0 + rnd() * 780.0);
+            double rx = rnd(), ry = rnd();   /* sequenced: same shots on every compiler */
+            p = kilix_v2(70.0 + rx * 340.0, 120.0 + ry * 780.0);
             for (k = 0; k < world.collider_count && clear; ++k) {
                 const pb_collider *c = &world.colliders[k];
                 double depth;
@@ -144,7 +158,13 @@ static void test_no_tunneling_at_max_speed(void)
             pb_world_step(&world);
             for (i = 0; i < PB_MAX_BALLS; ++i)
                 if (world.balls[i].layer != (world.balls[i].layer & 3u)) ++bad;
-            bad += check_tick(before, 2.0, &worst);
+            {
+                unsigned nb = check_tick(before, 2.0, &worst);
+                if (nb && getenv("PB_TEST_DEBUG"))
+                    printf("  shot %u tick %u start (%.2f,%.2f) angle %.4f flippers %s\n", shots, t,
+                           world.balls[idx].p.x, world.balls[idx].p.y, ang, shots % 3u == 0 ? "flailing" : "rest");
+                bad += nb;
+            }
             CHECK(pb_world_valid(&world));
             ++ticks;
             if (!world.balls[idx].active) break;

@@ -318,6 +318,29 @@ static bool segments_cross(kilix_vec2 p0, kilix_vec2 p1, kilix_vec2 a, kilix_vec
     return t >= 0.0 && t <= 1.0 && u >= 0.0 && u <= 1.0;
 }
 
+/* After a layer change, colliders of the new layer may already overlap the
+ * ball (the ramp lip funnels balls that enter off-centre). Push the ball out
+ * along each contact normal and drop any velocity into the surface, the way
+ * the lip guides it in, so it never starts embedded in a rail. */
+static void settle_layer(pb_world *w, pb_ball *b)
+{
+    unsigned pass, i;
+    for (pass = 0; pass < 3u; ++pass) {
+        bool moved = false;
+        for (i = 0; i < w->collider_count; ++i) {
+            const pb_collider *c = &w->colliders[i];
+            double depth, into;
+            kilix_vec2 n;
+            if (!collider_active(w, c, b) || !collider_penetration(c, b->p, &depth, &n)) continue;
+            b->p = kilix_v2_add(b->p, kilix_v2_scale(n, depth + 1e-4));
+            into = kilix_v2_dot(b->v, n);
+            if (into < 0.0) b->v = kilix_v2_sub(b->v, kilix_v2_scale(n, into));
+            moved = true;
+        }
+        if (!moved) break;
+    }
+}
+
 static void check_triggers(pb_world *w, unsigned bi, pb_ball *b, kilix_vec2 from)
 {
     uint32_t i;
@@ -337,8 +360,20 @@ static void check_triggers(pb_world *w, unsigned bi, pb_ball *b, kilix_vec2 from
         if (!fired) continue;
         t->flash = 0.25f;
         switch (t->sw) {
-        case PB_SW_RAMP_ENTER: b->layer = t->id == 0 ? PB_LAYER_RAMP : PB_LAYER_FIELD; break;
-        case PB_SW_RAMP_EXIT: b->layer = PB_LAYER_FIELD; break;
+        case PB_SW_RAMP_ENTER: {
+            uint8_t layer = t->id == 0 ? PB_LAYER_RAMP : PB_LAYER_FIELD;
+            if (b->layer != layer) {
+                b->layer = layer;
+                settle_layer(w, b);
+            }
+            break;
+        }
+        case PB_SW_RAMP_EXIT:
+            if (b->layer != PB_LAYER_FIELD) {
+                b->layer = PB_LAYER_FIELD;
+                settle_layer(w, b);
+            }
+            break;
         case PB_SW_SPINNER: {
             double speed = fabs(b->v.y);
             double spin = speed * 0.045;
