@@ -80,7 +80,7 @@ void pb_scores_default(kilix_score_table *scores)
 {
     static const char *const names[] = {"KLX", "PAW", "MEW", "GRR", "FUR", "WHK", "PUR", "NAP"};
     kilix_score_table_init(scores, 8);
-    kilix_score_table_seed(scores, names, 8, 12000000ull, 1400000ull);
+    kilix_score_table_seed(scores, names, 8, 6000000ull, 700000ull);
 }
 
 /* ---- helpers ------------------------------------------------------------ */
