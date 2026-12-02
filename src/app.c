@@ -516,7 +516,7 @@ void pb_app_tick(pb_app *app)
     in.flip_right = app->held[PB_ACT_FLIP_RIGHT];
     in.plunger = app->held[PB_ACT_PLUNGER];
     in.launch = app->pressed[PB_ACT_LAUNCH] || app->pressed[PB_ACT_CONFIRM];
-    in.start = app->pressed[PB_ACT_START];
+    in.start = app->pressed[PB_ACT_START] && app->game.phase == PB_PHASE_PLAY;
     if (app->pressed[PB_ACT_NUDGE_LEFT]) in.nudge = 1;
     else if (app->pressed[PB_ACT_NUDGE_RIGHT]) in.nudge = 2;
     else if (app->pressed[PB_ACT_NUDGE_UP]) in.nudge = 3;

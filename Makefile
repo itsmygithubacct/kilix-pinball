@@ -119,7 +119,7 @@ generate-audio: $(AUDIO_TOOL)
 	$(AUDIO_TOOL) assets/audio
 
 check-audio: $(AUDIO_TOOL)
-	@set -e; dir=$$(mktemp -d); trap 'rm -r "$$dir"' EXIT; \
+	@set -e; dir=$$(mktemp -d); trap 'rm -f "$$dir"/*.wav; rmdir "$$dir"' EXIT; \
 	$(AUDIO_TOOL) "$$dir"; \
 	for f in "$$dir"/*.wav; do cmp -s "$$f" "assets/audio/$$(basename "$$f")" || \
 		{ echo "audio drift: $$(basename "$$f") (run make generate-audio)"; exit 1; }; done; \
@@ -159,7 +159,7 @@ uninstall:
 		$(DESTDIR)$(gamesdatadir) $(DESTDIR)$(docdir) 2>/dev/null
 
 test-install: $(BIN)
-	@set -e; stage=$$(mktemp -d); trap 'rm -r "$$stage"' EXIT; \
+	@set -e; stage=$$(mktemp -d); trap 'find "$$stage" -depth -type d -exec rmdir {} +' EXIT; \
 	$(MAKE) --no-print-directory DESTDIR="$$stage" PREFIX=/usr install >/dev/null; \
 	"$$stage/usr/bin/kilix-pinball" --version; \
 	KILIX_PINBALL_DATA_DIR="$$stage/usr/share/kilix-pinball" "$$stage/usr/bin/kilix-pinball" --asset-check; \
@@ -167,8 +167,9 @@ test-install: $(BIN)
 	test -z "$$(find "$$stage" -type f)"; echo "install/uninstall ok"
 
 clean:
+	@case "$(BUILD_DIR)" in ""|/|.|..|/*) echo "refusing to clean BUILD_DIR='$(BUILD_DIR)'"; exit 2;; esac
 	rm -f $(BIN)
-	rm -rf $(BUILD_DIR)
+	rm -r -f -- "$(BUILD_DIR)"
 
 .PHONY: all test test-physics test-rules generate-audio check-audio sanitize test-clang \
 	install uninstall test-install clean
