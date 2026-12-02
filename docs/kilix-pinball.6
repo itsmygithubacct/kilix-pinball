@@ -1,0 +1,71 @@
+.TH KILIX-PINBALL 6 "December 2026" "Kilix Pinball 1.0.0" "Games Manual"
+.SH NAME
+kilix-pinball \- arcade pinball for Kitty-graphics terminals and Wayland
+.SH SYNOPSIS
+.B kilix-pinball
+.RB [ --renderer=auto|gl|scalar ]
+.RB [ --balls=3|5 ]
+.br
+.B kilix-pinball --selftest
+.RI [ games " [" seed ]]
+.br
+.B kilix-pinball --render-test
+.I output scene
+.RI [ --size=WxH ]
+.br
+.B kilix-pinball
+.BR --list-scenes " | " --asset-check " | " --help " | " --version
+.SH DESCRIPTION
+.B Kilix Pinball
+is an original pinball table, Clockwork Cavern, starring Kilix the cat in a
+cave workshop of glowing machines. It runs a deterministic 240 Hz physics
+simulation with continuous collision, six timed missions, forge multiball, a
+wizard mode, a dot-matrix display, procedural sound and music, and a
+persistent high-score table.
+.SH OPTIONS
+.TP
+.BI --renderer= "auto|gl|scalar"
+Auto opens a native Wayland/EGL window when the build and session allow it and
+otherwise draws in the terminal with Kitty graphics. Gl requires the window.
+Scalar always uses the terminal.
+.TP
+.BI --balls= "3|5"
+Balls per game for this session.
+.TP
+.B --selftest
+Play robot games headless and check physics invariants, balance statistics
+and replay determinism. Defaults: 12 games, seed 1.
+.TP
+.B --render-test
+Render a deterministic scene to a PNG (or PPM when the name ends in .ppm)
+without a terminal.
+.TP
+.B --list-scenes
+List the render-test scenes.
+.TP
+.B --asset-check
+Verify that artwork and audio load from the data directory.
+.SH CONTROLS
+Left Shift or Z flips left, Right Shift or / flips right. Hold Space to pull
+the plunger and release to fire; Enter launches automatically. A, D and W
+nudge. Esc pauses, H shows help, O opens settings, Q quits. The mouse buttons
+and gamepads also work. See CONTROLS.md.
+.SH ENVIRONMENT
+.TP
+.B KILIX_PINBALL_DATA_DIR
+Directory containing
+.I assets/
+(artwork and audio), overriding the build tree and installed location.
+.TP
+.B XDG_DATA_HOME
+Settings and high scores are stored in
+.IR $XDG_DATA_HOME/kilix-pinball ,
+by default
+.IR ~/.local/share/kilix-pinball .
+.TP
+.B KILIX_PINBALL_MUTE
+When set, the game starts without audio.
+.SH EXIT STATUS
+0 on success, 1 on failure, 2 on a usage error.
+.SH SEE ALSO
+The rules are described in RULES.md, installed with the documentation.
