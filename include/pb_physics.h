@@ -185,6 +185,7 @@ typedef struct pb_world {
     kilix_vec2 scoop_center;
     kilix_vec2 core_center;
     kilix_vec2 kickback_pos;
+    int diverter;              /* collider index of the top-arc diverter pin */
     /* ramp centreline (ramp layer) */
     kilix_vec2 ramp_path[24];
     kilix_vec2 ramp_left[24], ramp_right[24];

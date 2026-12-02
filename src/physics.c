@@ -237,7 +237,10 @@ static void resolve_static(pb_world *w, unsigned bi, pb_ball *b, double dt)
                 if (collider_penetration(c, b->p, &depth, &n))
                     b->p = kilix_v2_add(b->p, kilix_v2_scale(n, depth + 1e-4));
             }
-            b->v = kilix_collide2d_respond(b->v, best.normal, kilix_v2(0.0, 0.0), e, c->friction);
+            /* A rolling ball does not grip: tangential friction only acts on impacts,
+             * so balls never perch on post tops or shallow rails. */
+            b->v = kilix_collide2d_respond(b->v, best.normal, kilix_v2(0.0, 0.0), e,
+                                           approach > 200.0 ? c->friction : 0.0);
             if ((c->kind == PB_COL_SLING || c->kind == PB_COL_BUMPER) && w->bumpers_live &&
                 approach >= c->kick_threshold) {
                 double out = kilix_v2_dot(b->v, best.normal);
@@ -434,7 +437,8 @@ void pb_world_step(pb_world *w)
     if (w->plunger_release > 0.0) {
         for (i = 0; i < PB_MAX_BALLS; ++i) {
             pb_ball *b = &w->balls[i];
-            if (b->active && b->state == PB_BALL_FREE && pb_ball_in_shooter_lane(b) && b->p.y > 990.0) {
+            if (b->active && b->state == PB_BALL_FREE && pb_ball_in_shooter_lane(b) && b->p.y > 990.0 &&
+                b->v.y > -150.0) {
                 b->v = kilix_v2(0.0, -w->plunger_release);
                 b->p.y = w->shooter_rest.y;
             }

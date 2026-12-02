@@ -25,7 +25,7 @@ static pb_collider *add_collider(pb_world *w, pb_shape shape, pb_collider_kind k
     switch (kind) {
     case PB_COL_RUBBER: c->restitution = 0.78; c->friction = 0.12; break;
     case PB_COL_SLING: c->restitution = 0.7; c->friction = 0.1;
-        c->kick = 1150.0; c->kick_threshold = 160.0; break;
+        c->kick = 1000.0; c->kick_threshold = 160.0; break;
     case PB_COL_BUMPER: c->restitution = 0.7; c->friction = 0.05;
         c->kick = 1250.0; c->kick_threshold = 40.0; break;
     case PB_COL_DROP: case PB_COL_STANDUP: c->restitution = 0.45; c->friction = 0.1; break;
@@ -133,6 +133,17 @@ static void build_ramp(pb_world *w)
         left[i][1] = path[i][1] + tangent.x * h;
         right[i][0] = path[i][0] + tangent.y * h;
         right[i][1] = path[i][1] - tangent.x * h;
+        if (i == 0) {
+            /* The west lip ("right" of upward travel) flares down toward the
+             * flippers so shots arriving on the diagonal from the right
+             * flipper are steered up the ramp instead of bouncing off a post. */
+            right[0][0] = 90.0;
+            right[0][1] = 556.0;
+            /* East post sits back so diagonal shots clear it; the gap to the
+             * core wall stays wider than a ball so nothing can wedge there. */
+            left[0][0] = 166.0;
+            left[0][1] = 534.0;
+        }
         w->ramp_left[i] = kilix_v2(left[i][0], left[i][1]);
         w->ramp_right[i] = kilix_v2(right[i][0], right[i][1]);
         w->ramp_path[i] = kilix_v2(path[i][0], path[i][1]);
@@ -144,17 +155,20 @@ static void build_ramp(pb_world *w)
     w->ramp_points = n;
     chain(w, &left[0][0], n, 3.0, PB_COL_RAMP_RAIL, PB_LAYER_RAMP);
     chain(w, &right[0][0], n, 3.0, PB_COL_RAMP_RAIL, PB_LAYER_RAMP);
+    /* The flared left lip is solid for playfield balls too. */
+    (void)wall(w, right[0][0], right[0][1], right[0][0] + (right[1][0] - right[0][0]) * 0.35,
+               right[0][1] + (right[1][1] - right[0][1]) * 0.35, 3.0, PB_COL_WALL, PB_LAYER_FIELD);
     /* Mouth posts collide on both layers so the flap edges are solid. */
     (void)circle(w, left[0][0], left[0][1], 5.0, PB_COL_RUBBER,
                  PB_LAYER_FIELD | PB_LAYER_RAMP, 0);
     (void)circle(w, right[0][0], right[0][1], 5.0, PB_COL_RUBBER,
                  PB_LAYER_FIELD | PB_LAYER_RAMP, 0);
     /* Entering: crossing the lip going up lifts the ball onto the ramp. */
-    (void)line_trigger(w, PB_SW_RAMP_ENTER, 0, left[0][0] + 4.0, 520.0,
-                       right[0][0] - 4.0, 520.0, 0.0, -1.0, PB_LAYER_FIELD);
+    (void)line_trigger(w, PB_SW_RAMP_ENTER, 0, 100.0, 520.0,
+                       left[0][0] - 4.0, 520.0, 0.0, -1.0, PB_LAYER_FIELD);
     /* Rolling back out of the mouth drops it to the playfield. */
-    (void)line_trigger(w, PB_SW_RAMP_ENTER, 1, left[0][0] + 4.0, 522.0,
-                       right[0][0] - 4.0, 522.0, 0.0, 1.0, PB_LAYER_RAMP);
+    (void)line_trigger(w, PB_SW_RAMP_ENTER, 1, 100.0, 522.0,
+                       left[0][0] - 4.0, 522.0, 0.0, 1.0, PB_LAYER_RAMP);
     /* Over the crest. */
     (void)line_trigger(w, PB_SW_RAMP_MADE, 0, 80.0, 270.0 - half, 80.0, 270.0 + half,
                        -1.0, 0.0, PB_LAYER_RAMP);
@@ -196,6 +210,10 @@ void pb_table_build(pb_world *w)
     /* Orbit guides flare toward the opposite flipper at the bottom. */
     (void)wall(w, 56, 300, 56, 515, 4, PB_COL_WALL, PB_LAYER_FIELD);
     (void)wall(w, 56, 515, 84, 588, 4, PB_COL_WALL, PB_LAYER_FIELD);
+    /* Roof over the gap between the left guide and the ramp mouth post, so
+     * a ball cannot wedge there; it rolls off toward the playfield. */
+    c = wall(w, 56, 468, 96, 498, 3, PB_COL_WALL, PB_LAYER_FIELD);
+    if (c) c->restitution = 0.3;
     (void)wall(w, 426, 300, 426, 515, 4, PB_COL_WALL, PB_LAYER_FIELD);
     (void)wall(w, 426, 515, 398, 588, 4, PB_COL_WALL, PB_LAYER_FIELD);
     (void)circle(w, 84, 588, 6, PB_COL_RUBBER, PB_LAYER_FIELD, 0);
@@ -215,8 +233,17 @@ void pb_table_build(pb_world *w)
         c = wall(w, x, 104, x, 150, 2.5, PB_COL_WALL, PB_LAYER_FIELD);
         if (c) c->restitution = 0.2;
     }
+    /* Boiler diverter: a pin that rises out of the top arc during missions
+     * and drops orbit shots into the pop bumpers. Down by default. */
+    c = wall(w, 366.5, 33.6, 346.6, 76.2, 4, PB_COL_GATE, PB_LAYER_FIELD);
+    if (c) {
+        c->enabled = false;
+        c->restitution = 0.25;
+        c->id = 1;
+        w->diverter = (int)(c - w->colliders);
+    }
     /* Feed deflector: soft plunges that leave the arc roll back into the lanes. */
-    c = wall(w, 348, 64, 309, 104, 2.5, PB_COL_WALL, PB_LAYER_FIELD);
+    c = wall(w, 330, 86, 309, 104, 2.5, PB_COL_WALL, PB_LAYER_FIELD);
     if (c) c->restitution = 0.2;
     for (i = 0; i < 3u; ++i) {
         double x0 = 176.0 + 45.0 * (double)i;
