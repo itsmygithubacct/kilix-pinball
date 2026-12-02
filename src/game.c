@@ -45,7 +45,7 @@
 static const char *const mission_names[PB_MISSION_COUNT] = {
     "BOILER BLAST", "GEAR GRINDER", "RAMP RUN", "ORBIT EXPRESS", "TARGET PRACTICE", "LANTERN HUNT"
 };
-static const unsigned mission_goals[PB_MISSION_COUNT] = {12, 20, 3, 3, 6, 2};
+static const unsigned mission_goals[PB_MISSION_COUNT] = {10, 20, 3, 3, 6, 2};
 static const unsigned mission_step_score[PB_MISSION_COUNT] = {10000, 5000, 100000, 80000, 30000, 150000};
 static const pb_lamp shot_lamp[PB_SHOT_COUNT] = {
     PB_LAMP_ORBIT_L, PB_LAMP_RAMP, PB_LAMP_CORE, PB_LAMP_SCOOP, PB_LAMP_ORBIT_R
@@ -185,7 +185,7 @@ unsigned pb_game_ball_save_seconds(const pb_game *g)
 
 static double mission_seconds(const pb_game *g)
 {
-    static const double seconds[PB_DIFF_COUNT] = {50.0, 40.0, 32.0};
+    static const double seconds[PB_DIFF_COUNT] = {55.0, 45.0, 35.0};
     return seconds[g->config.difficulty < PB_DIFF_COUNT ? g->config.difficulty : 1];
 }
 
@@ -340,10 +340,11 @@ static void end_mission(pb_game *g, bool success)
     }
     g->mission = -1;
     g->mission_timer = 0.0;
-    /* Point the selector at the next unfinished mission. */
+    /* Point the selector at the next unfinished mission (a failed one
+     * comes round again after the others). */
     {
         unsigned k;
-        for (k = 0; k < PB_MISSION_COUNT; ++k) {
+        for (k = 1; k <= PB_MISSION_COUNT; ++k) {
             unsigned m = (p->mission_select + k) % PB_MISSION_COUNT;
             if (!p->missions.done[m]) {
                 p->mission_select = m;
@@ -368,7 +369,7 @@ static void start_mission(pb_game *g)
     ++g->stats.missions_started;
     {
         static const char *const hints[PB_MISSION_COUNT] = {
-            "LEFT ORBIT FEEDS BOILER", "SPIN 20 GEARS", "MAKE 3 RAMPS",
+            "BUMPERS AND ORBITS", "SPIN 20 GEARS", "MAKE 3 RAMPS",
             "SHOOT 3 ORBITS", "HIT 6 TARGETS", "SHOOT 2 LANTERNS"
         };
         message_now(g, PB_MSG_MISSION, SCOOP_HOLD_LONG, mission_names[m], hints[m]);
@@ -539,8 +540,12 @@ static void on_orbit(pb_game *g, pb_shot shot)
     add_score(g, points);
     cue(g, PB_CUE_ORBIT, 0.9, shot == PB_SHOT_ORBIT_L ? 30.0 : 450.0);
     mission_step(g, PB_MISSION_ORBITS, 1);
+    mission_step(g, PB_MISSION_BOILER, 2);   /* orbits stoke the boiler */
     shot_made(g, shot);
 }
+
+static void spot_kilix(pb_game *g);
+static void check_kilix(pb_game *g);
 
 static void on_scoop(pb_game *g, int ball)
 {
@@ -567,6 +572,11 @@ static void on_scoop(pb_game *g, int ball)
         } else if (p->mission_lit && g->mission < 0 && g->mode != PB_MODE_WIZARD) {
             start_mission(g);
             hold = SCOOP_HOLD_LONG;
+        } else if (g->mission < 0 && !p->mission_lit) {
+            /* An unlit scoop spots a K-I-L-I-X letter toward the next mission. */
+            spot_kilix(g);
+            check_kilix(g);
+            if (!p->mission_lit) message(g, PB_MSG_PLAIN, 1.2, "FORGE SCOOP", "LETTER SPOTTED");
         }
     }
     hold_in_scoop(g, ball, hold);
@@ -660,6 +670,7 @@ static void on_top_lane(pb_game *g, unsigned lane, double x)
     pb_player *p = player(g);
     add_score(g, SCORE_LANE);
     cue(g, PB_CUE_ROLLOVER, 0.8, x);
+    mission_step(g, PB_MISSION_BOILER, 1);
     if (g->skill_timer > 0.0 && (int)lane == g->skill_lane) {
         uint64_t award = SCORE_SKILL + 50000u * g->stats.skill_shots;
         char line[PB_TEXT_MAX];

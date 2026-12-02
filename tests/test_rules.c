@@ -203,6 +203,26 @@ static void test_spinner_mission(void)
     CHECK_EQ_U(game.players[0].missions.done[PB_MISSION_GEARS], 1u);
 }
 
+static void test_boiler_mission(void)
+{
+    unsigned i;
+    new_game(22, 3);
+    launch();
+    pb_game_debug(&game, PB_DEBUG_MISSION, PB_MISSION_BOILER);
+    for (i = 0; i < 8u && game.mission == PB_MISSION_BOILER; ++i) cradle_shot(SHOT_ORBIT_LEFT, 200);
+    CHECK_EQ_U(game.players[0].missions.done[PB_MISSION_BOILER], 1u);
+}
+
+static void test_unlit_scoop_spots_letter(void)
+{
+    new_game(23, 3);
+    launch();
+    game.players[0].mission_lit = false;
+    game.players[0].kilix = 0x0fu;   /* one letter short */
+    cradle_shot(SHOT_SCOOP, 240 * 3);
+    CHECK(game.players[0].mission_lit);
+}
+
 static void test_mission_times_out(void)
 {
     unsigned t;
@@ -217,6 +237,8 @@ static void test_mission_times_out(void)
     in.flip_left = false;
     CHECK(game.mission < 0);
     CHECK_EQ_U(game.players[0].missions.done[PB_MISSION_LANTERNS], 0u);
+    /* the selector moves on so the next start is a different mission */
+    CHECK(game.players[0].mission_select != PB_MISSION_LANTERNS);
 }
 
 static void test_kilix_lights_mission_and_scoop_starts_it(void)
@@ -418,6 +440,8 @@ int main(void)
     RUN(test_ramp_mission_completes);
     RUN(test_orbit_mission_and_combo);
     RUN(test_spinner_mission);
+    RUN(test_boiler_mission);
+    RUN(test_unlit_scoop_spots_letter);
     RUN(test_mission_times_out);
     RUN(test_kilix_lights_mission_and_scoop_starts_it);
     RUN(test_locks_start_multiball_and_jackpot);
