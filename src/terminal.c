@@ -3,6 +3,7 @@
 
 #include "kilix_game_runtime.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <unistd.h>
 
@@ -114,7 +115,14 @@ int pb_terminal_run(pb_session *session)
     options.terminal.mouse_tracking = KITTYIN_MOUSE_TRACKING_BUTTON;
     options.terminal.pixel_mouse = true;
     options.terminal.focus_events = true;
+    /* A terminal that is still opening its tab can answer the graphics
+     * probe late: wait longer, then start once more, so a late reply
+     * still counts instead of ending the game before it starts. */
+    options.terminal.framebuffer.probe_timeout_ms = 3000;
     rc = kilix_game_host_run(&host, &options, &callbacks, &state);
+    if (rc != EXIT_SUCCESS && host.terminal_errno == ENOTSUP &&
+        host.suspension_count == 0)
+        rc = kilix_game_host_run(&host, &options, &callbacks, &state);
     if (rc != 0 && !state.started)
         fputs("kilix-pinball: this terminal did not accept Kitty graphics and keyboard modes.\n"
               "Use a Kitty-graphics terminal, or --renderer=gl in a Wayland session.\n", stderr);
