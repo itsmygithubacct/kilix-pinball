@@ -91,7 +91,15 @@ void pb_input_key(pb_input_router *r, pb_app *app, uint32_t key, uint32_t text, 
 {
     pb_action a;
     unsigned i, slot = PB_INPUT_TRACKED;
-    (void)mods;
+    /* Ctrl+C ends the game at once, like the interrupt it replaces in raw
+     * mode: a legacy terminal sends the C0 byte 0x03, the Kitty keyboard
+     * protocol sends 'c' with the Ctrl modifier. */
+    if (phase == PB_KEY_PRESS &&
+        (key == 0x03u || ((key == 'c' || key == 'C') && (mods & KITTYKB_MOD_CTRL)))) {
+        pb_input_release_all(r, app);
+        app->quit = true;
+        return;
+    }
     /* Initials take typed letters directly. */
     if (app->screen == PB_SCREEN_INITIALS && phase == PB_KEY_PRESS && text &&
         ((text >= 'a' && text <= 'z') || (text >= 'A' && text <= 'Z') || (text >= '0' && text <= '9'))) {

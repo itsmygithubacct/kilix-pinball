@@ -254,6 +254,21 @@ static void test_input_router(void)
     pb_input_mouse(&r, &app, 3, false);
     CHECK(!app.held[PB_ACT_FLIP_RIGHT]);
     pb_input_router_close(&r);
+
+    /* Ctrl+C quits at once in both encodings; a plain 'c' does not */
+    pb_input_router_init(&r, false);
+    pb_input_key(&r, &app, 'c', 'c', 0, PB_KEY_PRESS);
+    CHECK(!pb_app_should_quit(&app));
+    pb_input_key(&r, &app, 'z', 'z', 0, PB_KEY_PRESS);
+    pb_input_key(&r, &app, 'c', 0, KITTYKB_MOD_CTRL, PB_KEY_PRESS);
+    CHECK(pb_app_should_quit(&app));
+    CHECK(!app.held[PB_ACT_FLIP_LEFT]);                  /* holds let go */
+    pb_input_router_close(&r);
+    pb_app_init(&app, NULL, NULL, NULL, NULL, 3u);
+    pb_input_router_init(&r, true);
+    pb_input_key(&r, &app, 0x03u, 0, 0, PB_KEY_PRESS);   /* legacy C0 byte */
+    CHECK(pb_app_should_quit(&app));
+    pb_input_router_close(&r);
 }
 
 static void test_sfx(void)

@@ -14,7 +14,7 @@
 | Help | H or F1 |
 | Settings | O |
 | High scores | S (title screen) |
-| Quit | Q (asks first during a game) |
+| Quit | Q (asks first during a game); Ctrl+C quits at once |
 
 In menus, the arrows (or W) move, Left and Right change values, Enter or
 Space confirm and Esc goes back. On the high-score screen, type your initials

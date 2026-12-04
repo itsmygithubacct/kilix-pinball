@@ -108,7 +108,13 @@ test: $(BIN) $(TEST_BINS)
 	@set -e; for t in $(TEST_BINS); do echo "== $$t"; $$t; done
 	@$(MAKE) --no-print-directory check-audio
 	@sh tests/cli.sh $(BIN)
+	@$(MAKE) --no-print-directory pty-check
 	@echo "all tests passed"
+
+# Terminal lifecycle on a pseudo-terminal: Q, Ctrl+C and signals, shm and inline.
+PYTHON ?= python3
+pty-check: $(BIN)
+	@PYTHONDONTWRITEBYTECODE=1 $(PYTHON) tests/pty_check.py $(BIN)
 
 test-physics: $(BUILD_DIR)/tests/test_physics
 	$<
@@ -171,6 +177,6 @@ clean:
 	rm -f $(BIN)
 	rm -r -f -- "$(BUILD_DIR)"
 
-.PHONY: all test test-physics test-rules generate-audio check-audio sanitize test-clang \
+.PHONY: all test test-physics test-rules generate-audio check-audio pty-check sanitize test-clang \
 	install uninstall test-install clean
 -include $(DEPS)
