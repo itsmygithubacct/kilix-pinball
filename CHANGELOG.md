@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- saves work when ~/.local/share is a symlink.
+
 ## 1.0.1 - 2026-12-03
 
 ### Fixed
