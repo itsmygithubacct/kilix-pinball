@@ -1,12 +1,28 @@
 # Changelog
 
-## Unreleased
+## 1.0.1 - 2026-12-03
 
 ### Fixed
 
 - Starting in a terminal that is still opening its tab no longer fails:
   the graphics probe waits three seconds and runs once more when the
   reply comes late, so `kilix games play` reaches the title screen.
+- Quitting while frames are sent inline (the WSL companion) restores the
+  terminal: the pinned game SDK now closes any open graphics escape before
+  it resets the keyboard and mouse modes.
+- Ctrl+C quits at once. In raw mode it arrived as a key the game ignored,
+  so the only ways out were Q or a signal.
+
+### Tests
+
+- `tests/pty_check.py`, run by `make test` (or `make pty-check`): on a
+  pseudo-terminal it ends the game with Q on the title, Q twice during a
+  game, Ctrl+C, SIGINT, SIGTERM and SIGHUP, over both shared-memory and
+  inline frames, and checks the terminal settings come back, the alternate
+  screen is left and the keyboard and mouse modes are reset after the last
+  frame.
+- `tests/cli.sh` checks that `--renderer=gl` without a Wayland session
+  exits 1 with a hint instead of starting.
 
 ## 1.0.0 - 2026-12-01
 
