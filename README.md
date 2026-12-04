@@ -6,7 +6,9 @@ glowing machines.
 - You fire up the boiler, grind the gears, forge multiball and push the core to overload.
 - The table, rules, art, sound and music are all original.
 
-![Ball in play](docs/screenshots/play.jpg)
+![Ball climbing the Forge Ramp with the mission arrows lit](docs/screenshots/ramp.jpg)
+
+Shoot the flared brass lip marked **RAMP** on the left. The arrows follow the climb to the crest. From there the wireform carries the ball down to the left inlane. [View the table during regular play](docs/screenshots/play.jpg).
 
 | Title and attract mode | Forge multiball | Core Overload |
 | --- | --- | --- |

@@ -16,6 +16,7 @@
 typedef struct pb_art {
     sr_canvas playfield;
     sr_canvas backglass;
+    sr_canvas cabinet;
     sr_canvas bumper_cap;
     sr_canvas scoop;
     sr_canvas face;
