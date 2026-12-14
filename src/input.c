@@ -84,6 +84,9 @@ void pb_input_release_all(pb_input_router *r, pb_app *app)
         r->legacy_timer[a] = 0.0;
     }
     memset(r->key_down, 0, sizeof(r->key_down));
+    memset(r->pad_action, 0, sizeof r->pad_action);
+    memset(r->pad_axis, 0, sizeof r->pad_axis);
+    memset(r->mouse_action, 0, sizeof r->mouse_action);
 }
 
 void pb_input_key(pb_input_router *r, pb_app *app, uint32_t key, uint32_t text, uint32_t mods,
@@ -145,28 +148,43 @@ void pb_input_key(pb_input_router *r, pb_app *app, uint32_t key, uint32_t text, 
 void pb_input_mouse(pb_input_router *r, pb_app *app, unsigned button, bool down)
 {
     pb_action a;
+    if (button < 1u || button > 3u) return;
+    uint8_t *active = &r->mouse_action[button - 1u];
+    if (!down) {
+        if (*active) hold(r, app, (pb_action)(*active - 1), false);
+        *active = 0;
+        return;
+    }
+    if (*active) return;
     if (in_menu(app)) {
-        if (down && button == 1u) {
+        if (button == 1u) {
             pb_app_action(app, PB_ACT_CONFIRM, true);
             pb_app_action(app, PB_ACT_CONFIRM, false);
-        } else if (down && button == 3u) {
+        } else if (button == 3u) {
             pb_app_action(app, PB_ACT_BACK, true);
             pb_app_action(app, PB_ACT_BACK, false);
         }
         return;
     }
-    a = button == 1u ? PB_ACT_FLIP_LEFT : button == 3u ? PB_ACT_FLIP_RIGHT : button == 2u ? PB_ACT_PLUNGER : PB_ACT_COUNT;
-    hold(r, app, a, down);
+    a = button == 1u ? PB_ACT_FLIP_LEFT : button == 3u ? PB_ACT_FLIP_RIGHT : PB_ACT_PLUNGER;
+    *active = (uint8_t)(a + 1);
+    hold(r, app, a, true);
 }
 
-static void pad_button(pb_input_router *r, pb_app *app, unsigned control, bool down)
+static void pad_button(pb_input_router *r, pb_app *app, unsigned pad, unsigned slot, bool down)
 {
     bool menu = in_menu(app);
     pb_action a = PB_ACT_COUNT;
-    if (control < 16u) {
-        if (r->pad_button[control] == down) return;
-        r->pad_button[control] = down;
+    unsigned control = slot < 16u ? slot : slot == 16u ? 4u : 5u;
+    uint8_t *active = &r->pad_action[pad][slot];
+    if (!down) {
+        if (!*active) return;
+        a = (pb_action)(*active - 1);
+        *active = 0;
+        if (is_hold_action(a)) hold(r, app, a, false);
+        return;
     }
+    if (*active) return;
     switch (control) {
     case 4: a = menu ? PB_ACT_UP : PB_ACT_FLIP_LEFT; break;
     case 5: a = menu ? PB_ACT_DOWN : PB_ACT_FLIP_RIGHT; break;
@@ -180,24 +198,24 @@ static void pad_button(pb_input_router *r, pb_app *app, unsigned control, bool d
     }
     if (app->screen == PB_SCREEN_ATTRACT && app->overlay == PB_OVERLAY_NONE && control == 7u) a = PB_ACT_START;
     if (a >= PB_ACT_COUNT) return;
-    if (is_hold_action(a)) hold(r, app, a, down);
-    else if (down) {
+    *active = (uint8_t)(a + 1);
+    if (is_hold_action(a)) hold(r, app, a, true);
+    else {
         pb_app_action(app, a, true);
         pb_app_action(app, a, false);
     }
 }
 
-static void pad_axis(pb_input_router *r, pb_app *app, unsigned axis, int16_t value)
+static void pad_axis(pb_input_router *r, pb_app *app, unsigned pad, unsigned axis, int16_t value)
 {
     int16_t before;
     bool was_neg, was_pos, neg, pos;
     if (axis >= 8u) return;
-    before = r->pad_axis[axis];
-    r->pad_axis[axis] = value;
+    before = r->pad_axis[pad][axis];
+    r->pad_axis[pad][axis] = value;
     /* Analog triggers (2 and 5) act as flippers past a third of travel. */
     if (axis == 2u || axis == 5u) {
-        bool was = before > -10000, now = value > -10000;
-        if (was != now) pad_button(r, app, axis == 2u ? 4u : 5u, now);
+        pad_button(r, app, pad, axis == 2u ? 16u : 17u, value > -10000);
         return;
     }
     was_neg = before < -16000;
@@ -232,11 +250,11 @@ void pb_input_step(pb_input_router *r, pb_app *app, double seconds, int64_t now_
             if (r->legacy_timer[a] <= 0.0) {
                 unsigned i;
                 r->legacy_timer[a] = 0.0;
-                for (i = 0; i < PB_INPUT_TRACKED; ++i)
-                    if (r->key_down[i] && r->key_action[i] == a) r->key_down[i] = 0;
-                if (r->holders[a] > 0) {
-                    r->holders[a] = 0;
-                    pb_app_action(app, (pb_action)a, false);
+                for (i = 0; i < PB_INPUT_TRACKED; ++i) {
+                    if (r->key_down[i] && r->key_action[i] == a) {
+                        r->key_down[i] = 0;
+                        hold(r, app, (pb_action)a, false);
+                    }
                 }
             }
         }
@@ -245,8 +263,16 @@ void pb_input_step(pb_input_router *r, pb_app *app, double seconds, int64_t now_
         kittyin_gamepad_event e;
         kittyin_gamepads_poll(&r->pads, now_ms);
         while (kittyin_gamepads_next(&r->pads, &e)) {
-            if (e.kind == KITTYIN_GAMEPAD_BUTTON) pad_button(r, app, e.control, e.value != 0);
-            else if (e.kind == KITTYIN_GAMEPAD_AXIS) pad_axis(r, app, e.control, e.value);
+            if (e.initial || e.gamepad >= KITTYIN_GAMEPAD_CAPACITY) continue;
+            if (e.kind == KITTYIN_GAMEPAD_DISCONNECTED) {
+                for (unsigned slot = 0; slot < 18u; ++slot)
+                    pad_button(r, app, e.gamepad, slot, false);
+                memset(r->pad_axis[e.gamepad], 0, sizeof r->pad_axis[e.gamepad]);
+            } else if (e.kind == KITTYIN_GAMEPAD_BUTTON && e.control < 16u) {
+                pad_button(r, app, e.gamepad, e.control, e.value != 0);
+            } else if (e.kind == KITTYIN_GAMEPAD_AXIS) {
+                pad_axis(r, app, e.gamepad, e.control, e.value);
+            }
         }
     }
 }

@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- Connecting a controller no longer activates the table. Flippers and the plunger release correctly across pauses and unplugging, even with several buttons or keys held.
 - saves work when ~/.local/share is a symlink.
 
 ## 1.0.1 - 2026-12-03

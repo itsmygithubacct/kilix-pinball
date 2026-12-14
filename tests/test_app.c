@@ -16,6 +16,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#ifdef __linux__
+#include <linux/joystick.h>
+#endif
 
 static pb_app app;
 
@@ -205,6 +208,59 @@ static void test_game_over_initials(void)
     CHECK(app.scores.entries[0].score >= 50000000u);
 }
 
+#ifdef __linux__
+/* Feed the same connection snapshots and input changes as a Linux joystick. */
+static void pad_report(int fd, uint8_t type, uint8_t control, int16_t value)
+{
+    const struct js_event report = {0, value, type, control};
+    CHECK(write(fd, &report, sizeof report) == (ssize_t)sizeof report);
+}
+
+static void test_pad_connection(void)
+{
+    static pb_input_router r;
+    int fd[2];
+    if (pipe(fd) != 0) {
+        CHECK(false);
+        return;
+    }
+    pb_app_init(&app, NULL, NULL, NULL, NULL, 17u);
+    pb_app_start_game(&app);
+    pb_input_router_init(&r, false);
+    CHECK(kittyin_gamepads_set_directory(&r.pads, "/nonexistent-test-pads"));
+    CHECK(kittyin_gamepads_attach_fd(&r.pads, 0, fd[0], "test controller", 8, 12));
+    pad_report(fd[1], JS_EVENT_BUTTON | JS_EVENT_INIT, 0, 1);
+    pad_report(fd[1], JS_EVENT_AXIS | JS_EVENT_INIT, 2, -32767);
+    pb_input_step(&r, &app, 0.01, 0);
+    CHECK(!app.held[PB_ACT_PLUNGER] && !app.held[PB_ACT_FLIP_LEFT]);
+    pad_report(fd[1], JS_EVENT_AXIS, 2, 32767);
+    pad_report(fd[1], JS_EVENT_BUTTON, 4, 1);
+    pb_input_step(&r, &app, 0.01, 10);
+    CHECK(app.held[PB_ACT_FLIP_LEFT]);
+    pad_report(fd[1], JS_EVENT_AXIS, 2, -32767);
+    pb_input_step(&r, &app, 0.01, 20);
+    CHECK(app.held[PB_ACT_FLIP_LEFT]); /* bumper still down */
+    pb_input_key(&r, &app, KITTYKB_KEY_ESCAPE, 0, 0, PB_KEY_PRESS);
+    CHECK_EQ_U(app.overlay, PB_OVERLAY_PAUSE);
+    pad_report(fd[1], JS_EVENT_BUTTON, 4, 0);
+    pb_input_step(&r, &app, 0.01, 30);
+    CHECK_EQ_U(r.holders[PB_ACT_FLIP_LEFT], 0);
+    pb_input_key(&r, &app, KITTYKB_KEY_ESCAPE, 0, 0, PB_KEY_RELEASE);
+    pb_input_key(&r, &app, KITTYKB_KEY_ESCAPE, 0, 0, PB_KEY_PRESS);
+    pad_report(fd[1], JS_EVENT_BUTTON, 5, 1);
+    pad_report(fd[1], JS_EVENT_BUTTON, 0, 1);
+    pb_input_step(&r, &app, 0.01, 40);
+    CHECK(app.held[PB_ACT_FLIP_RIGHT] && app.held[PB_ACT_PLUNGER]);
+    pb_input_key(&r, &app, '/', '/', 0, PB_KEY_PRESS);
+    close(fd[1]);
+    pb_input_step(&r, &app, 0.01, 50);
+    CHECK(app.held[PB_ACT_FLIP_RIGHT] && !app.held[PB_ACT_PLUNGER]);
+    pb_input_key(&r, &app, '/', '/', 0, PB_KEY_RELEASE);
+    CHECK(!app.held[PB_ACT_FLIP_RIGHT]);
+    pb_input_router_close(&r);
+}
+#endif
+
 static void test_input_router(void)
 {
     static pb_input_router r;
@@ -245,6 +301,22 @@ static void test_input_router(void)
     CHECK(app.held[PB_ACT_FLIP_LEFT]);
     pb_input_step(&r, &app, 0.2, 0);
     CHECK(!app.held[PB_ACT_FLIP_LEFT]);
+    pb_input_router_close(&r);
+
+    /* Expiring a timed key cannot release a held mouse button. */
+    pb_input_router_init(&r, true);
+    CHECK(kittyin_gamepads_set_directory(&r.pads, "/nonexistent-test-pads"));
+    pb_input_mouse(&r, &app, 1, true);
+    pb_input_mouse(&r, &app, 1, true);
+    pb_input_key(&r, &app, 'z', 'z', 0, PB_KEY_PRESS);
+    pb_input_step(&r, &app, 1.0, 1000);
+    CHECK(app.held[PB_ACT_FLIP_LEFT]);
+    CHECK_EQ_U(r.holders[PB_ACT_FLIP_LEFT], 1);
+    pb_input_key(&r, &app, KITTYKB_KEY_ESCAPE, 0, 0, PB_KEY_PRESS);
+    pb_input_mouse(&r, &app, 1, false);
+    CHECK_EQ_U(r.holders[PB_ACT_FLIP_LEFT], 0);
+    pb_input_key(&r, &app, KITTYKB_KEY_ESCAPE, 0, 0, PB_KEY_PRESS);
+    CHECK_EQ_U(app.overlay, PB_OVERLAY_NONE);
     pb_input_router_close(&r);
 
     /* mouse buttons flip in play */
@@ -369,6 +441,9 @@ int main(void)
     RUN(test_default_scores);
     RUN(test_menus);
     RUN(test_game_over_initials);
+#ifdef __linux__
+    RUN(test_pad_connection);
+#endif
     RUN(test_input_router);
     RUN(test_sfx);
     RUN(test_music);

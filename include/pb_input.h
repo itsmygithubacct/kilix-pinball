@@ -24,8 +24,11 @@ typedef struct pb_input_router {
     int holders[PB_ACT_COUNT];          /* sources holding each action */
     kittyin_gamepads pads;
     bool pads_ready;
-    bool pad_button[16];
-    int16_t pad_axis[8];
+    /* Slots 0..15 are buttons, 16 and 17 are analog triggers. Record the
+     * action at press time so a release still works after changing menus. */
+    uint8_t pad_action[KITTYIN_GAMEPAD_CAPACITY][18]; /* action + 1, or zero */
+    int16_t pad_axis[KITTYIN_GAMEPAD_CAPACITY][8];
+    uint8_t mouse_action[3];
 } pb_input_router;
 
 void pb_input_router_init(pb_input_router *r, bool legacy);
