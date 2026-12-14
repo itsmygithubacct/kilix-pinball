@@ -16,6 +16,7 @@ static const scene scenes[] = {
     {"title", "attract mode: title menu over the demo table", 1600, 1000},
     {"play", "a ball in play mid-game", 1600, 1000},
     {"plunge", "ball waiting in the shooter lane, skill shot lit", 1600, 1000},
+    {"ramp", "a ball climbing the lit Forge Ramp", 1600, 1000},
     {"mission", "RAMP RUN mission running", 1600, 1000},
     {"multiball", "forge multiball with jackpots lit", 1600, 1000},
     {"jackpot", "jackpot DMD animation and light show", 1600, 1000},
@@ -181,6 +182,20 @@ bool pb_scene_render(const char *name, const char *output, int width, int height
             pb_app_action(&app, PB_ACT_DOWN, true);
         }
         run_ticks(&app, NULL, 2u);
+        if (strcmp(name, "ramp") == 0) {
+            pb_world *world = &app.game.world;
+            pb_game_debug(&app.game, PB_DEBUG_MISSION, PB_MISSION_RAMPS);
+            app.game.message_count = 0;
+            app.time = 12.05;  /* Lit phase of the mission arrows. */
+            for (i = 0; i < PB_MAX_BALLS; ++i) {
+                pb_ball *ball = &world->balls[i];
+                if (!ball->active) continue;
+                ball->p = world->ramp_path[2];
+                ball->layer = PB_LAYER_RAMP;
+                ball->v = kilix_v2(0, -450);
+                break;
+            }
+        }
     }
 
     pb_renderer_init(&renderer, &art);

@@ -129,7 +129,7 @@ void pb_layout_compute(pb_layout *L, int width, int height)
     L->height = height;
     margin = fmax(4.0, (double)height * 0.012);
     avail_h = (double)height - 2.0 * margin;
-    scale_h = avail_h / (PB_TABLE_H + 16.0);
+    scale_h = avail_h / (PB_TABLE_H + 68.0);
     /* Landscape: table centred between a backglass panel and a DMD panel. */
     if ((double)width >= (PB_TABLE_W * scale_h) + 2.0 * fmax(150.0, (double)height * 0.28)) {
         double panel;
@@ -147,11 +147,11 @@ void pb_layout_compute(pb_layout *L, int width, int height)
         L->right_y = (int)margin;
         L->right_w = (int)panel;
         L->right_h = (int)avail_h;
-        L->dmd_w = L->right_w;
-        if (L->dmd_w > 900) L->dmd_w = 900;
+        /* The display and glass share one framed backbox in the left wing. */
+        L->dmd_w = (int)fmin(panel - 12, avail_h * 0.54);
         L->dmd_h = L->dmd_w / 4;
-        L->dmd_x = L->right_x + (L->right_w - L->dmd_w) / 2;
-        L->dmd_y = L->right_y;
+        L->dmd_x = L->left_x + (L->left_w - L->dmd_w) / 2;
+        L->dmd_y = L->left_y + 6 + L->dmd_w * 3 / 4;
         return;
     }
     /* Portrait / narrow: DMD strip above the table. */
@@ -164,8 +164,8 @@ void pb_layout_compute(pb_layout *L, int width, int height)
         L->dmd_x = (width - L->dmd_w) / 2;
         L->dmd_y = (int)margin;
         avail_h = (double)height - dmd_h - 3.0 * margin;
-        scale_h = avail_h / (PB_TABLE_H + 16.0);
-        scale_w = avail_w / PB_TABLE_W;
+        scale_h = avail_h / (PB_TABLE_H + 68.0);
+        scale_w = avail_w / (PB_TABLE_W + 20.0);
         L->scale = fmin(scale_h, scale_w);
         L->table_w = (int)lround(PB_TABLE_W * L->scale);
         L->table_h = (int)lround(PB_TABLE_H * L->scale);
@@ -268,7 +268,7 @@ static void draw_static(pb_renderer *R, const pb_world *w)
                 if (dx * dx + dy * dy > 256.0 * 256.0) {
                     int sx = (int)L->table_x + x, sy = (int)L->table_y + y;
                     if (sx >= 0 && sy >= 0 && sx < c->w && sy < c->h)
-                        c->px[(size_t)sy * (size_t)c->w + (size_t)sx] = 0xff1b1410u;
+                        c->px[(size_t)sy * (size_t)c->w + (size_t)sx] = 0xff19272du;
                 }
             }
         }
@@ -281,25 +281,49 @@ static void draw_static(pb_renderer *R, const pb_world *w)
         double apron_r[10];
         unsigned k;
         for (k = 0; k < 5u; ++k) { apron_r[2 * k] = mxr(apron_l[2 * k]); apron_r[2 * k + 1] = apron_l[2 * k + 1]; }
-        fill_poly_mm(c, tp, apron_l, 5, 0x2a1d14u, 0.96f);
-        fill_poly_mm(c, tp, apron_r, 5, 0x2a1d14u, 0.96f);
+        fill_poly_mm(c, tp, apron_l, 5, 0x20303au, 0.96f);
+        fill_poly_mm(c, tp, apron_r, 5, 0x20303au, 0.96f);
         sr_fill_rect(c, (float)X(tp, 196), (float)Y(tp, 1040), (float)(90 * t.s), (float)(30 * t.s), 0x0c0a08u, 0.9f);
         sr_fill_rect(c, (float)X(tp, 12), (float)Y(tp, 900), (float)(34 * t.s), (float)(170 * t.s), 0x0e0c0bu, 0.6f);
         sr_fill_rect(c, (float)X(tp, mxr(46)), (float)Y(tp, 900), (float)(34 * t.s), (float)(170 * t.s), 0x0e0c0bu, 0.6f);
     }
-    /* Sling plastics. */
-    {
-        static const double sl[] = {98, 770, 98, 860, 146, 890};
-        double sr2[6];
-        unsigned k;
-        for (k = 0; k < 3u; ++k) { sr2[2 * k] = mxr(sl[2 * k]); sr2[2 * k + 1] = sl[2 * k + 1]; }
-        fill_poly_mm(c, tp, sl, 3, 0x7a3c12u, 0.85f);
-        fill_poly_mm(c, tp, sr2, 3, 0x7a3c12u, 0.85f);
+    /* The active edge and adjoining rubber locate each triangular plastic. */
+    for (i = 0; i < w->collider_count; ++i) {
+        const pb_collider *sling = &w->colliders[i];
+        if (sling->kind != PB_COL_SLING) continue;
+        kilix_vec2 a = sling->capsule.a, b = sling->capsule.b;
+        for (unsigned j = 0; j < w->collider_count; ++j) {
+            const pb_collider *edge = &w->colliders[j];
+            if (edge->kind != PB_COL_RUBBER || edge->shape != PB_SHAPE_CAPSULE ||
+                kilix_v2_length(kilix_v2_sub(edge->capsule.a, a)) > 0.01) continue;
+            kilix_vec2 corner = edge->capsule.b;
+            double plate[] = {a.x, a.y, corner.x, corner.y, b.x, b.y};
+            fill_poly_mm(c, tp, plate, 3, 0xb45127u, 1.0f);
+            for (int stripe = 1; stripe <= 3; ++stripe) {
+                double u = stripe * 0.18;
+                kilix_vec2 start = kilix_v2_add(corner, kilix_v2_scale(kilix_v2_sub(a, corner), u));
+                kilix_vec2 end = kilix_v2_add(corner, kilix_v2_scale(kilix_v2_sub(b, corner), u));
+                rail(c, tp, start, end, 1.5, 0x93361du, 0xffda87u);
+            }
+            break;
+        }
     }
     /* Core pit and scoop hole. */
     sr_fill_circle(c, (float)X(tp, w->core_center.x), (float)Y(tp, 486), (float)(34 * t.s), 0x120806u, 0.95f);
     sr_fill_rect(c, (float)X(tp, 209), (float)Y(tp, 486), (float)(64 * t.s), (float)(70 * t.s), 0x120806u, 0.95f);
     sr_fill_circle(c, (float)X(tp, w->scoop_center.x), (float)Y(tp, w->scoop_center.y), (float)(22 * t.s), 0x0b0605u, 1.0f);
+    /* Screenprinted mission dial and bonus strip under their lamp lenses. */
+    const pb_lamp_def *dial = &pb_lamp_defs[PB_LAMP_WIZARD];
+    const pb_lamp_def *top = &pb_lamp_defs[PB_LAMP_MISSION_0];
+    float dial_r = (float)((dial->y - top->y + top->size + 4) * t.s);
+    float dcx = (float)X(tp, dial->x), dcy = (float)Y(tp, dial->y);
+    sr_fill_circle(c, dcx, dcy, dial_r, 0x15282bu, 0.91f);
+    sr_ring(c, dcx, dcy, dial_r, (float)(2*t.s), 0xe1af66u, 1);
+    sr_ring(c, dcx, dcy, dial_r * 0.51f, (float)(2*t.s), 0xad8754u, 1);
+    const pb_lamp_def *first = &pb_lamp_defs[PB_LAMP_MULT_2], *last = &pb_lamp_defs[PB_LAMP_MULT_10];
+    sr_fill_round_rect(c, (float)X(tp, first->x-12), (float)Y(tp, first->y-12),
+                       (float)((last->x-first->x+24)*t.s), (float)(36*t.s),
+                       (float)(12*t.s), 0x142528u, 0.89f);
     /* Lane guides, rails, posts. */
     for (i = 0; i < w->collider_count; ++i) {
         const pb_collider *k = &w->colliders[i];
@@ -320,13 +344,26 @@ static void draw_static(pb_renderer *R, const pb_world *w)
             }
         }
     }
-    /* Shooter lane exit arrow print and table name plate on the apron. */
-    {
-        float cx = (float)X(tp, 241), cy = (float)Y(tp, 1052);
-        int scale = t.s > 1.6 ? 2 : 1;
-        if (t.s > 0.55)
-            sr_text_center_in(SR_FONT_COMPACT_7X14, c, cx, cy - 7.0f * (float)scale, "CLOCKWORK CAVERN",
-                              0xb88a4au, 0.75f, scale);
+    /* Polished side rails continue into a full-width lockdown plate. */
+    for (int side = 0; side < 2; ++side) {
+        double x = side ? PB_TABLE_W + 5 : -5;
+        rail(c, tp, kilix_v2(x, 0), kilix_v2(x, PB_TABLE_H + 5),
+             4.5, 0x586369u, 0xe5dcc8u);
+    }
+    int bar_x = (int)X(tp, -9), bar_y = (int)Y(tp, PB_TABLE_H + 4);
+    int bar_w = (int)lround((PB_TABLE_W + 18) * t.s), bar_h = (int)lround(48 * t.s);
+    sr_fill_rect(c, (float)bar_x, (float)bar_y, (float)bar_w, (float)bar_h, 0x273441u, 1);
+    if (R->art && R->art->cabinet.px) {
+        sr_canvas plate = {0};
+        pb_scale_canvas_area(&R->art->cabinet, &plate, bar_w, bar_h);
+        if (plate.px) sr_blit(c, &plate, bar_x, bar_y);
+        sr_canvas_free(&plate);
+    }
+    if (bar_w >= 115) {
+        int font_scale = bar_w >= 400 ? 2 : 1;
+        sr_text_center_in(SR_FONT_COMPACT_7X14, c, (float)(bar_x + bar_w / 2),
+                          (float)(bar_y + bar_h / 2 - 7 * font_scale), "CLOCKWORK CAVERN",
+                          0xffdb94u, 1, font_scale);
     }
 }
 
@@ -339,7 +376,7 @@ bool pb_renderer_resize(pb_renderer *R, int width, int height)
     if (!sr_canvas_init(&R->static_layer, width, height)) return false;
     R->static_valid = false;
     if (R->art) {
-        int bump = (int)lround(48.0 * R->layout.scale), scoop = (int)lround(56.0 * R->layout.scale);
+        int bump = (int)lround(40.0 * R->layout.scale), scoop = (int)lround(56.0 * R->layout.scale);
         if (R->art->bumper_cap.px) pb_scale_canvas_area(&R->art->bumper_cap, &R->bumper_scaled, bump, bump);
         if (R->art->scoop.px) pb_scale_canvas_area(&R->art->scoop, &R->scoop_scaled, scoop, scoop);
     }
@@ -546,9 +583,13 @@ static void draw_bumper(pb_renderer *R, sr_canvas *c, const xf *t, const pb_coll
 {
     double cx = X(t, k->center.x), cy = Y(t, k->center.y), r = k->radius * t->s;
     (void)time;
-    sr_fill_circle(c, (float)(cx + 1.5), (float)(cy + 2.5), (float)(r * 1.15), 0x000000u, 0.5f);
-    sr_fill_circle(c, (float)cx, (float)cy, (float)(r * 1.12), 0x2a2522u, 1.0f);
-    sr_ring(c, (float)cx, (float)cy, (float)(r * 1.06), (float)fmax(1.0, r * 0.12), 0xd7cdb8u, 1.0f);
+    /* The skirt is visible below the elevated cap, even at terminal scale. */
+    sr_fill_ellipse(c, (float)(cx + r*0.19), (float)(cy + r*0.31),
+                    (float)(r*1.12), (float)r, 0x090b10u, 0.7f);
+    sr_fill_circle(c, (float)cx, (float)cy, (float)r, 0x38332cu, 1);
+    sr_ring(c, (float)cx, (float)cy, (float)(r*0.94), (float)(r*0.14),
+            sr_mix(0xe4c58du, 0xfff4c2u, (float)lit), 1);
+    cy -= r * 0.17;
     if (R->bumper_scaled.px) {
         int bw = R->bumper_scaled.w;
         sr_blit_alpha(c, &R->bumper_scaled, (int)lround(cx - bw * 0.5), (int)lround(cy - bw * 0.5), 1.0f);
@@ -560,43 +601,56 @@ static void draw_bumper(pb_renderer *R, sr_canvas *c, const xf *t, const pb_coll
     if (lit > 0.01) pb_glow(c, cx, cy, r * 2.6, 0xff9a3au, 0.6 * lit);
 }
 
-static void draw_ramp(sr_canvas *c, const xf *t, const pb_world *w)
+static kilix_vec2 between(kilix_vec2 a, kilix_vec2 b, double fraction)
 {
-    float xs[64], ys[64];
-    unsigned n = w->ramp_points, i, k = 0;
-    const kilix_vec2 *left = w->ramp_left, *right = w->ramp_right;
-    /* Translucent plastic bed on the climbing section (to the crest and a little past). */
-    {
-        unsigned plastic = 9u;
-        k = 0;
-        for (i = 0; i < plastic; ++i) { xs[k] = (float)X(t, left[i].x); ys[k] = (float)Y(t, left[i].y); ++k; }
-        for (i = plastic; i-- > 0;) { xs[k] = (float)X(t, right[i].x); ys[k] = (float)Y(t, right[i].y); ++k; }
-        /* drop shadow */
-        for (i = 0; i < k; ++i) { xs[i] += (float)(5.0 * t->s); ys[i] += (float)(7.0 * t->s); }
-        sr_fill_polygon_aa(c, xs, ys, k, 0x000000u, 0.28f);
-        for (i = 0; i < k; ++i) { xs[i] -= (float)(5.0 * t->s); ys[i] -= (float)(7.0 * t->s); }
-        sr_fill_polygon_aa(c, xs, ys, k, 0x2fa4b0u, 0.30f);
-    }
-    /* Flap at the mouth. */
-    sr_line(c, (float)X(t, left[0].x), (float)Y(t, left[0].y), (float)X(t, right[0].x), (float)Y(t, right[0].y),
-            (float)fmax(1.5, 3.0 * t->s), 0x9adfe6u, 0.8f, 0, 0);
-    /* Rails / wireform. */
-    for (int pass = 0; pass < 2; ++pass) {
-        for (i = 0; i + 1u < n; ++i) {
-            const kilix_vec2 *side = pass ? right : left;
-            float wpx = (float)fmax(1.2, 3.2 * t->s);
-            sr_line(c, (float)X(t, side[i].x) + 2.0f, (float)Y(t, side[i].y) + 3.0f, (float)X(t, side[i + 1].x) + 2.0f,
-                    (float)Y(t, side[i + 1].y) + 3.0f, wpx, 0x000000u, 0.35f, 0, 0);
-            sr_line(c, (float)X(t, side[i].x), (float)Y(t, side[i].y), (float)X(t, side[i + 1].x),
-                    (float)Y(t, side[i + 1].y), wpx, 0xaeb8c4u, 1.0f, 0, 0);
-            sr_line(c, (float)X(t, side[i].x) - 0.5f, (float)Y(t, side[i].y) - 0.5f, (float)X(t, side[i + 1].x) - 0.5f,
-                    (float)Y(t, side[i + 1].y) - 0.5f, (float)fmax(0.8, wpx * 0.35), 0xffffffu, 0.8f, 0, 0);
+    return kilix_v2_add(a, kilix_v2_scale(kilix_v2_sub(b, a), fraction));
+}
+
+static void draw_ramp(sr_canvas *c, const xf *t, const pb_playfield_view *v)
+{
+    const pb_world *w = v->world;
+    double along = 0.0;
+    double lit = fmax(lamp_level(v, PB_LAMP_RAMP), lamp_level(v, PB_LAMP_RAMP_JACKPOT));
+    xf shadow = {t->ox + 7 * t->s, t->oy + 11 * t->s, t->s};
+    if (w->ramp_points < 2) return;
+    for (unsigned i = 1; i < w->ramp_points; ++i) {
+        kilix_vec2 l = w->ramp_left[i-1], r = w->ramp_right[i-1];
+        kilix_vec2 ln = w->ramp_left[i], rn = w->ramp_right[i];
+        double length = kilix_v2_length(kilix_v2_sub(w->ramp_path[i], w->ramp_path[i-1]));
+        if (along < w->ramp_apex - 0.01) {
+            double quad[] = {l.x,l.y, ln.x,ln.y, rn.x,rn.y, r.x,r.y};
+            fill_poly_mm(c, &shadow, quad, 4, 0x080f17u, 0.6f);
+            fill_poly_mm(c, t, quad, 4, 0x146366u, 0.90f);
+            /* Paired luminous chevrons point along each section of the climb. */
+            kilix_vec2 mid = between(l, r, 0.5);
+            kilix_vec2 tip = between(mid, between(ln, rn, 0.5), 0.62);
+            kilix_vec2 a = between(between(l, ln, 0.34), between(r, rn, 0.34), 0.20);
+            kilix_vec2 b = between(between(l, ln, 0.34), between(r, rn, 0.34), 0.80);
+            uint32_t ink = sr_mix(0x74b9aau, 0xffe799u, (float)lit);
+            rail(c, t, a, tip, 2.3, ink, ink);
+            rail(c, t, tip, b, 2.3, ink, ink);
+            if (lit > 0) pb_glow(c, X(t, tip.x), Y(t, tip.y), 23*t->s, 0xffac41u, lit*0.55);
+        } else {
+            /* Two narrow carrying wires leave the orbit visible underneath. */
+            for (int wire = 1; wire <= 2; ++wire) {
+                double u = wire / 3.0;
+                rail(c, t, between(l, r, u), between(ln, rn, u), 1.4, 0x49535eu, 0xaebfc6u);
+            }
+            rail(c, t, ln, rn, 1.7, 0x605752u, 0xe3b988u);
         }
+        rail(c, &shadow, l, ln, 3, 0x18222au, 0x293038u);
+        rail(c, &shadow, r, rn, 3, 0x18222au, 0x293038u);
+        rail(c, t, l, ln, 3, 0x676267u, 0xffecd1u);
+        rail(c, t, r, rn, 3, 0x526573u, 0xe9ffffu);
+        along += length;
     }
-    /* Wireform cross ties on the return. */
-    for (i = 9u; i < n; ++i)
-        sr_line(c, (float)X(t, left[i].x), (float)Y(t, left[i].y), (float)X(t, right[i].x), (float)Y(t, right[i].y),
-                (float)fmax(1.0, 1.6 * t->s), 0x8d96a0u, 0.9f, 0, 0);
+    kilix_vec2 mouth = between(w->ramp_left[0], w->ramp_right[0], 0.5);
+    rail(c, t, w->ramp_left[0], w->ramp_right[0], 2.6, 0xa76523u, 0xffe49au);
+    if (t->s >= 0.58)
+        sr_text_center_in(SR_FONT_COMPACT_7X14, c, (float)X(t, mouth.x),
+                          (float)Y(t, mouth.y - 28), "RAMP", 0xffe7aeu, 1, 1);
+    unsigned last = w->ramp_points - 1;
+    rail(c, t, w->ramp_left[last], w->ramp_right[last], 2.5, 0x86512du, 0xffcd85u);
 }
 
 void pb_render_playfield(pb_renderer *R, sr_canvas *c, const pb_playfield_view *v)
@@ -661,11 +715,12 @@ void pb_render_playfield(pb_renderer *R, sr_canvas *c, const pb_playfield_view *
                                    Y(&t, (k->capsule.a.y + k->capsule.b.y) * 0.5), 40.0 * t.s, 0xffb060u, flash);
             break;
         case PB_COL_GATE:
+            if (!k->enabled) break;
             sr_line(c, (float)X(&t, k->capsule.a.x), (float)Y(&t, k->capsule.a.y), (float)X(&t, k->capsule.b.x),
                     (float)Y(&t, k->capsule.b.y), (float)fmax(1.0, 2.0 * t.s), 0xc9d0d8u, 1.0f, 0, 0);
             break;
         case PB_COL_BUMPER:
-            draw_bumper(R, c, &t, k, fmax(flash, v->lamps ? (double)v->lamps->boost[PB_LAMP_LANE_0 + (k->id % 3u)] * 0.0 : 0.0) +
+            draw_bumper(R, c, &t, k, flash +
                         (v->attract ? 0.25 + 0.25 * sin(v->time * 4.0 + k->id * 2.0) : 0.0), v->time);
             break;
         default: break;
@@ -696,7 +751,7 @@ void pb_render_playfield(pb_renderer *R, sr_canvas *c, const pb_playfield_view *
     }
     for (i = 0; i < PB_FLIPPER_COUNT; ++i)
         draw_flipper(c, &t, &w->flippers[i], w->flippers[i].energized && w->flippers[i].enabled);
-    draw_ramp(c, &t, w);
+    draw_ramp(c, &t, v);
     for (i = 0; i < PB_MAX_BALLS; ++i) {
         const pb_ball *b = &w->balls[i];
         if (b->active && b->layer == PB_LAYER_RAMP && b->state != PB_BALL_GONE) draw_ball(c, &t, b, true, v->time);

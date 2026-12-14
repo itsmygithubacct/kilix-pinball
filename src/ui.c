@@ -75,11 +75,10 @@ void pb_ui_attract_lamps(double t, pb_lamp_view *v)
 
 /* ---- side panels -------------------------------------------------------- */
 
-static void draw_backglass(pb_renderer *R, const ui_ctx *u, int x, int y, int w, int *used_h)
+static void draw_backglass(pb_renderer *R, const ui_ctx *u, int x, int y, int w)
 {
     const pb_art *art = R->art;
     int h = w * 3 / 4;
-    *used_h = 0;
     if (!art || !art->backglass.px || w < 40) return;
     if (!R->art_scaled.px || R->art_scaled_w != w || R->art_scaled_h != h) {
         sr_canvas_free(&R->art_scaled);
@@ -91,7 +90,8 @@ static void draw_backglass(pb_renderer *R, const ui_ctx *u, int x, int y, int w,
         sr_blit(u->c, &R->art_scaled, x, y);
         sr_stroke_round_rect(u->c, (float)x, (float)y, (float)w, (float)h, (float)(4 * u->scale),
                              (float)u->scale, COL_EDGE, 1.0f);
-        *used_h = h;
+        if (w > text_w(u, "CLOCKWORK CAVERN") + 12)
+            text_center(u, x + w / 2, y + h / 18, "CLOCKWORK CAVERN", 0xffdf9eu, 1);
     }
 }
 
@@ -535,25 +535,24 @@ void pb_ui_render(pb_app *app, pb_renderer *R, sr_canvas *c)
     } else {
         pb_dmd_game(&app->dmd, g, app->art, app->time);
     }
+    int glass_h = L->portrait ? 0 : L->dmd_w * 3 / 4;
+    sr_fill_round_rect(c, (float)(L->dmd_x - 5), (float)(L->dmd_y - glass_h - 5),
+                       (float)(L->dmd_w + 10), (float)(glass_h + L->dmd_h + 10),
+                       5, 0x8e7857u, 1);
+    if (!L->portrait)
+        draw_backglass(R, &u, L->dmd_x, L->dmd_y - glass_h, L->dmd_w);
     pb_dmd_draw(c, &app->dmd, L->dmd_x, L->dmd_y, L->dmd_w, L->dmd_h, PB_DMD_COLOR);
 
     if (!L->portrait) {
-        int used = 0, gap = u.line / 2, y;
-        draw_backglass(R, &u, L->left_x, L->left_y, L->left_w, &used);
-        y = L->left_y + used + gap;
-        {
-            int hint_h = u.line * 7;
-            int score_h = L->left_y + L->left_h - y - hint_h - gap;
-            if (score_h >= u.line * 3) {
-                draw_scores_panel(app, &u, L->left_x, y, L->left_w, score_h);
-                draw_controls_hint(&u, L->left_x, y + score_h + gap, L->left_w, hint_h);
-            } else if (L->left_y + L->left_h - y >= u.line * 3) {
-                draw_scores_panel(app, &u, L->left_x, y, L->left_w, L->left_y + L->left_h - y);
-            }
-        }
-        y = L->dmd_y + L->dmd_h + gap;
-        if (L->right_y + L->right_h - y > u.line * 4)
-            draw_goals(app, &u, L->right_x, y, L->right_w, L->right_y + L->right_h - y);
+        int gap = u.line / 2, y = L->dmd_y + L->dmd_h + gap + 5;
+        int score_h = L->left_y + L->left_h - y;
+        int hints = u.line * 7;
+        if (score_h >= u.line * 3)
+            draw_scores_panel(app, &u, L->left_x, y, L->left_w, score_h);
+        if (L->right_h < hints + gap + u.line * 5) hints = 0;
+        if (L->right_h - hints - gap >= u.line * 4)
+            draw_goals(app, &u, L->right_x, L->right_y, L->right_w, L->right_h - hints - gap);
+        if (hints) draw_controls_hint(&u, L->right_x, L->right_y + L->right_h - hints, L->right_w, hints);
     } else if (L->left_w >= 15 * 8 * u.scale && app->screen == PB_SCREEN_GAME) {
         draw_goals(app, &u, 2, L->left_y, L->left_w - 2, L->left_h / 2);
     }

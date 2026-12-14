@@ -59,6 +59,7 @@ static bool load_gray(uint8_t *out, uint32_t w, uint32_t h, const char *relative
 bool pb_art_load(pb_art *art)
 {
     struct { sr_canvas *canvas; const char *path; } items[] = {
+        {&art->cabinet, "assets/art/cabinet.png"},
         {&art->playfield, "assets/art/playfield.png"},
         {&art->backglass, "assets/art/backglass.png"},
         {&art->bumper_cap, "assets/art/bumper_cap.png"},
@@ -81,6 +82,7 @@ bool pb_art_load(pb_art *art)
 
 void pb_art_free(pb_art *art)
 {
+    sr_canvas_free(&art->cabinet);
     sr_canvas_free(&art->playfield);
     sr_canvas_free(&art->backglass);
     sr_canvas_free(&art->bumper_cap);
