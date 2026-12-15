@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- Holding Esc keeps the pause menu open even without key release reports.
+  Repeated Q and Enter events cannot confirm a choice in the new menu.
 - Connecting a controller no longer activates the table. Flippers and the plunger release correctly across pauses and unplugging, even with several buttons or keys held.
 - Saves work when `~/.local/share` is a symbolic link.
 - The initial Wayland window fits the logical display, including on small

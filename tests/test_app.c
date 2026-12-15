@@ -320,8 +320,25 @@ static void test_input_router(void)
     CHECK(app.held[PB_ACT_FLIP_LEFT]);
     CHECK_EQ_U(r.holders[PB_ACT_FLIP_LEFT], 1);
     pb_input_key(&r, &app, KITTYKB_KEY_ESCAPE, 0, 0, PB_KEY_PRESS);
+    CHECK_EQ_U(app.overlay, PB_OVERLAY_PAUSE);
+    pb_input_key(&r, &app, KITTYKB_KEY_ESCAPE, 0, 0, PB_KEY_REPEAT);
+    CHECK_EQ_U(app.overlay, PB_OVERLAY_PAUSE);
+    pb_input_key(&r, &app, KITTYKB_KEY_ENTER, 0, 0, PB_KEY_REPEAT);
+    CHECK_EQ_U(app.overlay, PB_OVERLAY_PAUSE);
     pb_input_mouse(&r, &app, 1, false);
     CHECK_EQ_U(r.holders[PB_ACT_FLIP_LEFT], 0);
+    pb_input_key(&r, &app, KITTYKB_KEY_ESCAPE, 0, 0, PB_KEY_PRESS);
+    CHECK_EQ_U(app.overlay, PB_OVERLAY_NONE);
+    pb_input_router_close(&r);
+
+    /* A repeat left over from a previous screen must not confirm Quit. */
+    pb_input_router_init(&r, true);
+    pb_input_key(&r, &app, 'q', 0, 0, PB_KEY_PRESS);
+    pb_input_key(&r, &app, 'q', 0, 0, PB_KEY_REPEAT);
+    CHECK(!pb_app_should_quit(&app));
+    CHECK_EQ_U(app.overlay, PB_OVERLAY_CONFIRM_QUIT);
+    pb_input_key(&r, &app, KITTYKB_KEY_ESCAPE, 0, 0, PB_KEY_PRESS);
+    CHECK_EQ_U(app.overlay, PB_OVERLAY_PAUSE);
     pb_input_key(&r, &app, KITTYKB_KEY_ESCAPE, 0, 0, PB_KEY_PRESS);
     CHECK_EQ_U(app.overlay, PB_OVERLAY_NONE);
     pb_input_router_close(&r);

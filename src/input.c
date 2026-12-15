@@ -121,6 +121,11 @@ void pb_input_key(pb_input_router *r, pb_app *app, uint32_t key, uint32_t text, 
     if (phase == PB_KEY_RELEASE) return;
     a = pb_input_map_key(app, key);
     if (a >= PB_ACT_COUNT) return;
+    /* A repeat can arrive without a tracked press on legacy terminals.
+     * Never let it dismiss a new overlay or confirm the current choice. */
+    if (phase == PB_KEY_REPEAT &&
+        (a == PB_ACT_PAUSE || a == PB_ACT_BACK || a == PB_ACT_QUIT || a == PB_ACT_CONFIRM))
+        return;
     if (!is_hold_action(a)) {
         pb_app_action(app, a, true);
         pb_app_action(app, a, false);
