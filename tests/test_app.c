@@ -198,13 +198,20 @@ static void test_game_over_initials(void)
     }
     CHECK_EQ_U(app.screen, PB_SCREEN_INITIALS);
     CHECK_EQ_U(app.initials_rank, 0u);
-    pb_app_text(&app, 'm');
+    {
+        pb_input_router keys;
+        pb_input_router_init(&keys, false);
+        pb_input_key(&keys, &app, 'c', 'c', KITTYKB_MOD_CTRL, PB_KEY_PRESS);
+        CHECK(!pb_app_should_quit(&app));
+        pb_input_key(&keys, &app, 'c', 'c', 0, PB_KEY_PRESS);
+        pb_input_router_close(&keys);
+    }
     pb_app_text(&app, 'E');
     press(PB_ACT_FLIP_LEFT);       /* cycle the third letter */
     press(PB_ACT_CONFIRM);
     CHECK_EQ_U(app.screen, PB_SCREEN_ATTRACT);
     CHECK_EQ_U(saved_scores, 1u);
-    CHECK(strncmp(app.scores.entries[0].name, "ME", 2) == 0);
+    CHECK(strncmp(app.scores.entries[0].name, "CE", 2) == 0);
     CHECK(app.scores.entries[0].score >= 50000000u);
 }
 
@@ -327,19 +334,24 @@ static void test_input_router(void)
     CHECK(!app.held[PB_ACT_FLIP_RIGHT]);
     pb_input_router_close(&r);
 
-    /* Ctrl+C quits at once in both encodings; a plain 'c' does not */
+    /* Ctrl+C leaves a held flipper and the active game alone. */
     pb_input_router_init(&r, false);
     pb_input_key(&r, &app, 'c', 'c', 0, PB_KEY_PRESS);
     CHECK(!pb_app_should_quit(&app));
     pb_input_key(&r, &app, 'z', 'z', 0, PB_KEY_PRESS);
     pb_input_key(&r, &app, 'c', 0, KITTYKB_MOD_CTRL, PB_KEY_PRESS);
-    CHECK(pb_app_should_quit(&app));
-    CHECK(!app.held[PB_ACT_FLIP_LEFT]);                  /* holds let go */
+    CHECK(!pb_app_should_quit(&app) && app.held[PB_ACT_FLIP_LEFT]);
+    pb_input_key(&r, &app, 'z', 0, 0, PB_KEY_RELEASE);
+    CHECK(!app.held[PB_ACT_FLIP_LEFT]);
+    pb_input_key(&r, &app, KITTYKB_KEY_ESCAPE, 0, 0, PB_KEY_PRESS);
+    CHECK_EQ_U(app.overlay, PB_OVERLAY_PAUSE);
+    pb_input_key(&r, &app, 'C', 0, KITTYKB_MOD_CTRL, PB_KEY_PRESS);
+    CHECK(!pb_app_should_quit(&app) && app.overlay == PB_OVERLAY_PAUSE);
     pb_input_router_close(&r);
     pb_app_init(&app, NULL, NULL, NULL, NULL, 3u);
     pb_input_router_init(&r, true);
     pb_input_key(&r, &app, 0x03u, 0, 0, PB_KEY_PRESS);   /* legacy C0 byte */
-    CHECK(pb_app_should_quit(&app));
+    CHECK(!pb_app_should_quit(&app));
     pb_input_router_close(&r);
 }
 

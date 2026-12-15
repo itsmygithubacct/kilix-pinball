@@ -111,7 +111,7 @@ test: $(BIN) $(TEST_BINS)
 	@$(MAKE) --no-print-directory pty-check
 	@echo "all tests passed"
 
-# Terminal lifecycle on a pseudo-terminal: Q, Ctrl+C and signals, shm and inline.
+# Terminal lifecycle on a pseudo-terminal: Q, ignored Ctrl+C and signals, shm and inline.
 PYTHON ?= python3
 pty-check: $(BIN)
 	@PYTHONDONTWRITEBYTECODE=1 $(PYTHON) tests/pty_check.py $(BIN)

@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Ctrl+C leaves the game running. It keeps held flippers down and leaves
+  high-score initials alone. Use Esc to pause, then choose Quit.
 - Clockwork Cavern has an illustrated foundry playfield, turbine pop caps and an enamel lockdown bar. The landscape backbox houses the glass and dot-matrix display together.
 - The Forge Ramp has a marked entry flap, lit climbing arrows and an open wire return into the left inlane. Preview a ball on the climb with the `ramp` render-test scene.
 

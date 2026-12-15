@@ -184,7 +184,9 @@ static void kb_key(void *data, struct wl_keyboard *k, uint32_t serial, uint32_t 
     code = translate_keysym(sym);
     text = xkb_state_key_get_utf32(g->xkb_state, key + 8u);
     if (!code) return;
-    pb_input_key(&g->router, &g->session->app, code, text, 0,
+    uint32_t mods = xkb_state_mod_name_is_active(g->xkb_state, XKB_MOD_NAME_CTRL,
+                                                 XKB_STATE_MODS_EFFECTIVE) > 0 ? KITTYKB_MOD_CTRL : 0u;
+    pb_input_key(&g->router, &g->session->app, code, text, mods,
                  state == WL_KEYBOARD_KEY_STATE_PRESSED ? PB_KEY_PRESS : PB_KEY_RELEASE);
 }
 

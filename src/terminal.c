@@ -38,8 +38,8 @@ static void term_event(kilix_game_host *host, void *user, const kittyin_event *e
         pb_key_action phase = k->action == KITTYKB_ACTION_RELEASE ? PB_KEY_RELEASE
                             : k->action == KITTYKB_ACTION_REPEAT ? PB_KEY_REPEAT : PB_KEY_PRESS;
         uint32_t text = k->text_length ? k->text[0] : 0u;
-        uint32_t key = kittyts_is_interrupt(k) ? 3u : k->key;
-        pb_input_key(&t->router, &t->session->app, key, text, k->modifiers, phase);
+        if (kittyts_is_interrupt(k)) return;
+        pb_input_key(&t->router, &t->session->app, k->key, text, k->modifiers, phase);
     } else if (e->kind == KITTYIN_EVENT_MOUSE) {
         const kittyin_mouse_event *m = &e->data.mouse;
         if (m->action == KITTYIN_MOUSE_PRESS || m->action == KITTYIN_MOUSE_RELEASE)

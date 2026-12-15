@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Terminal lifecycle check for kilix-pinball (run by `make test`).
 
-For each way out (Q on the title, Q twice during a game, Ctrl+C typed, and
+For each path (Q on the title, Q twice in play, Ctrl+C followed by Q, and
 SIGINT, SIGTERM, SIGHUP sent from outside) and for both frame transports
 (shared memory and inline), this starts the game on a fresh pseudo-terminal
 that reports a pixel size, waits until it is drawing, ends it, and checks
@@ -166,10 +166,13 @@ def run(case, transport, data_home):
         os.write(master, b"q")           # asks first during a game
         out += read_for(master, frames, 0.5)
         os.write(master, b"q")           # second Q confirms
-    elif case == "ctrl-c":
-        os.write(master, b"\x03")
-    elif case == "layout-ctrl-c":
-        os.write(master, b"\x1b[1089::99;5:1u")
+    elif case in ("ctrl-c", "layout-ctrl-c"):
+        os.write(master, b"\x03" if case == "ctrl-c" else b"\x1b[1089::99;5:1u\x1b[1089::99;5:3u")
+        out += read_for(master, frames, 0.5)
+        if os.waitpid(pid, os.WNOHANG)[0]:
+            close_all(master, slave)
+            return name, "Ctrl+C closed the game"
+        os.write(master, b"q")
     else:
         os.kill(pid, getattr(signal, case))
     deadline = time.time() + 10

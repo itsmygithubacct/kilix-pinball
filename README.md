@@ -110,7 +110,7 @@ scores live in `$XDG_DATA_HOME/kilix-pinball`, which is normally
 | Plunger | Hold Space or Down, release to fire | Middle button | A |
 | Auto-launch / start | Enter | | B / Start |
 | Nudge | A, D, W | | X, Y, stick |
-| Pause, help, settings, quit | Esc, H, O, Q (Ctrl+C quits at once) | | Start, Select |
+| Pause, help, settings, quit | Esc, H, O, Q (Ctrl+C leaves the game open) | | Start, Select |
 
 See [docs/CONTROLS.md](docs/CONTROLS.md) for every binding, and
 [docs/RULES.md](docs/RULES.md) for the table guide and full rules.
