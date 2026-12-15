@@ -168,6 +168,8 @@ def run(case, transport, data_home):
         os.write(master, b"q")           # second Q confirms
     elif case == "ctrl-c":
         os.write(master, b"\x03")
+    elif case == "layout-ctrl-c":
+        os.write(master, b"\x1b[1089::99;5:1u")
     else:
         os.kill(pid, getattr(signal, case))
     deadline = time.time() + 10
@@ -222,7 +224,7 @@ def main():
     failures = 0
     with tempfile.TemporaryDirectory() as data_home:
         for transport in ("shm", "inline"):
-            for case in ("title-q", "game-qq", "ctrl-c", "SIGINT", "SIGTERM", "SIGHUP"):
+            for case in ("title-q", "game-qq", "ctrl-c", "layout-ctrl-c", "SIGINT", "SIGTERM", "SIGHUP"):
                 name, result = run(case, transport, data_home)
                 ok = result == "ok"
                 failures += not ok
