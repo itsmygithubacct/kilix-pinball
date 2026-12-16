@@ -4,7 +4,7 @@ An original arcade pinball table that runs in your terminal. **Clockwork Cavern*
 follows Kilix, an orange tabby adventurer, through a cave workshop full of
 glowing machines.
 - You fire up the boiler, grind the gears, forge multiball and push the core to overload.
-- The table, rules, art, sound and music are all original.
+- The source build includes the original sound effects and music.
 
 ![Ball climbing the Forge Ramp with the mission arrows lit](docs/screenshots/ramp.jpg)
 
@@ -54,6 +54,21 @@ Shoot the flared brass lip marked **RAMP** on the left. The arrows follow the cl
   - A native Wayland/EGL window.
   - Kitty graphics in the terminal: kitty, Ghostty, WezTerm, Konsole and other terminals with the Kitty graphics protocol.
 
+## Download and play
+
+Choose a [Linux x86-64 release](https://github.com/itsmygithubacct/kilix-pinball/releases)
+for glibc 2.38 or newer. The terminal build runs in Kilix or another terminal
+with Kitty graphics. The Wayland build also supports a native GPU window.
+Extract the entire archive and run `./bin/kilix-pinball` inside the extracted
+directory. Use `pacat`, `pw-play`, `aplay` or `play` for sound.
+
+The executable mixes original game audio with effects made using ElevenLabs.
+Listen for the flipper coils, plunger, wire ramp, gears and ball drain.
+Playback works offline without an account. The audio is for use in the game.
+The [sound effects terms](https://elevenlabs.io/creative-terms) apply to the
+generated material, which is excluded from the source tree's MIT license.
+The source downloads and local builds use the original procedural audio.
+
 ## Build and run
 
 Play in [Kilix](https://github.com/itsmygithubacct/kilix) or another terminal with Kitty graphics support.
@@ -97,7 +112,7 @@ kilix-pinball --list-scenes | --asset-check | --help | --version
 - `--render-test` writes any of the scenes listed by `--list-scenes` to a PNG, with no terminal needed. The screenshots above were made this way.
 - `--selftest` plays robot games headless and reports balance statistics, physics invariants and replay determinism.
 
-Artwork and audio are found next to the executable or in the installed share
+Source builds look for artwork and audio next to the executable or in the installed share
 directory. Set `KILIX_PINBALL_DATA_DIR` to override that. Settings and high
 scores live in `$XDG_DATA_HOME/kilix-pinball`, which is normally
 `~/.local/share/kilix-pinball`.
@@ -149,4 +164,4 @@ staging). That installs the binary, the assets, the docs and the
 ## Credits and license
 
 - Code: MIT, see [LICENSE](LICENSE).
-- Artwork, sound and music: original to this project. See `assets/*/PROVENANCE.md` for how each asset was made.
+- The source artwork, sound and music are original to this project. See `assets/*/PROVENANCE.md` for details.

@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.0.2 - 2026-12-16
+
+### Added
+
+- Linux x86-64 downloads include a new in-game mix with ElevenLabs sound effects.
+  Listen for the flipper coils, plunger, wire ramp, gears and ball drain.
+- Source builds keep the original procedural sound and work offline.
 
 ### Changed
 
